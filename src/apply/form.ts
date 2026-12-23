@@ -60,6 +60,16 @@ export async function extract(root: Locator): Promise<Field[]> {
       if (combo) { const holder = e.closest('[class*="select"],[class*="Select"]'); const sv = holder && holder.querySelector('[class*="single-value"],[class*="singleValue"]'); if (sv) f.value = txt(sv); }
       out.push(f);
     }
+    // dropdowns built from divs (Google Forms): a [role=listbox] holding [role=option] children
+    for (const e of Array.from(root.querySelectorAll('div[role=listbox]')) as any[]) {
+      if (!vis(e)) continue;
+      const seen = new Set<string>(), options: any[] = [];
+      for (const o of Array.from(e.querySelectorAll("[role=option]")) as any[]) { const v = o.getAttribute("data-value") || ""; if (v && !seen.has(v)) { seen.add(v); options.push({ id: v, text: v.slice(0, 160) }); } }
+      if (!options.length) continue;
+      const item = e.closest("[role=listitem]"), head = item && item.querySelector("[role=heading]");
+      const label = (txt(head) || own(e) || "").slice(0, 300), sel = e.querySelector('[role=option][aria-selected="true"]');
+      out.push({ id: tag(e), label, type: "listbox", required: e.getAttribute("aria-required") === "true" || /\*\s*$/.test(label), value: (sel && sel.getAttribute("data-value")) || "", options });
+    }
     for (const g of Object.values(groups) as any[]) {
       let label = (g.box.querySelector && txt(g.box.querySelector("legend"))) || own(g.box) || g.question || "";
       if (!label) { let t = txt(g.box); for (const o of g.options) t = t.replace(o.text, ""); label = t.trim() || around(g.box); }
@@ -168,6 +178,13 @@ export async function setField(page: Page, root: Locator, f: Field, a: string) {
     if (!o) return;
     const inp = root.locator(`[data-ja="${o.id}"]`).first();
     await inp.check({ timeout: 3000 }).catch(async () => { await inp.evaluate((e: any) => (e.closest("label") || e).click()); });
+    return;
+  }
+  if (f.type === "listbox") {
+    const o = best(a, f.options!); if (!o) return;
+    await el.click(); await sleep(900);
+    const opt = page.locator(`[role=option][data-value=${JSON.stringify(o.id)}]:visible`).last();
+    await opt.click({ timeout: 4000 }).catch(async () => { await page.keyboard.press("Escape"); }); await sleep(600);
     return;
   }
   if (f.type === "combobox" && f.options) {
