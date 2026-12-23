@@ -30,3 +30,13 @@ Finds backend / full-stack / AI-backend jobs in Noida, Bengaluru and Hyderabad, 
 ## Notes
 - Automating LinkedIn and Naukri is against their terms of service and can get an account restricted. Use at your own risk.
 - Resumes are only reordered and rephrased from `config/resume.json`; skills are never invented.
+
+## Daily schedule
+
+`daily.sh` runs the full daily job and then retries anything left unfinished. To run it every day at 10:00, add this line with `crontab -e` (use your own path):
+
+```
+0 10 * * * /path/to/job-applicant/daily.sh
+```
+
+Output goes to `data/run.log` and `data/retry.log`. If a run is already going, the new one exits. If your Node is not at the path set in `daily.sh`, edit its `PATH` line.
