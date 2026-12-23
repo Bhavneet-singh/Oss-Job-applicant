@@ -94,7 +94,7 @@ const RULES: [RegExp, () => string][] = [
   [/^country\b|country of residence/, () => P.country],
   [/(current|present)? ?(city|location)\b|where are you (based|located)|residence/, () => `${P.current_city}, ${P.current_state}, ${P.country}`],
   [/college|university|school|institut/, () => P.college], [/degree|qualification/, () => P.highest_degree],
-  [/graduat\w* year|year of (graduation|passing)|passing year/, () => P.graduation_year], [/cgpa|gpa|percentage/, () => P.cgpa_or_percentage],
+  [/graduat\w* year|year of (graduation|passing)|passing year/, () => P.graduation_year], [/\b(10th|x(th)?|ssc|class 10|matric\w*|high school)\b.*(percent|marks|score|%)/, () => P.tenth_percentage || ""], [/\b(12th|xii(th)?|hsc|class 12|intermediate|senior secondary)\b.*(percent|marks|score|%)/, () => P.twelfth_percentage || ""], [/cgpa|gpa|percentage/, () => P.cgpa_or_percentage],
   [/date of birth|\bdob\b/, () => P.date_of_birth], [/gender/, () => P.gender], [/how did you (hear|find)|source of/, () => P.how_did_you_hear],
   [/total.*experience|years of (work |professional |relevant )?experience|overall experience|experience \(?in years/, () => P.total_experience_years],
 ];
