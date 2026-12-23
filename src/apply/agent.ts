@@ -1,5 +1,6 @@
 import type { Page, Locator } from "playwright";
-import { profile, resume, sleep, log, type Job } from "../db.ts";
+import { appendFileSync } from "node:fs";
+import { profile, resume, sleep, setJob, p, type Job } from "../db.ts";
 import { ask } from "../llm.ts";
 import { extract, setField, SUCCESS, type Field, type Result } from "./form.ts";
 import { latestMail, portalPassword } from "../email.ts";
@@ -42,10 +43,19 @@ async function snapshot(page: Page): Promise<Snap> {
 export async function agentApply(page: Page, job: Job, prep: Prep | undefined, cv: string, dry: boolean): Promise<Result> {
   const ctx = page.context(), started = Date.now(), history: string[] = []; let mail = "", seenMail = "", lastKey = "", same = 0;
   const P = { ...profile, search: undefined, _note: undefined };
-  for (let step = 0; step < 30 && Date.now() - started < 10 * 60_000; step++) {
+  const BOARD = /linkedin\.com|naukri\.com|wellfound\.com/, pw = portalPassword();
+  const trace = (m: string) => { try { appendFileSync(p("data", "agent.log"), `${new Date().toISOString().slice(0, 19)} #${job.id} ${job.company} | ${m.split(pw).join("***")}\n`); } catch {} };
+  const confirmedByMail = async () => {                    // many portals confirm only by email
+    const m = (await latestMail(started)).split("\n").filter((l) => /thank(s| you) for (applying|completing your application)|application (was |has been )?(received|submitted|sent)|successfully submitted|received your application/i.test(l));
+    const co = job.company.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2)[0] || "";
+    return m.some((l) => co && l.toLowerCase().includes(co));
+  };
+  let saved = false;
+  for (let step = 0; step < 45 && Date.now() - started < 18 * 60_000; step++) {
     const last = ctx.pages().at(-1); if (last && last !== page && !last.isClosed()) page = last;   // follow new tabs
     await sleep(1800);
     const s = await snapshot(page);
+    if (!saved && /^https:/.test(s.url) && !BOARD.test(s.url)) { saved = true; if (!job.apply_url || BOARD.test(job.apply_url)) setJob(job.id, { apply_url: s.url }); }   // retries start on the company's site
     let out: any;
     try {
       out = await ask(`You operate a web browser to submit ONE job application for a candidate, with no human available. Decide the next actions on the current page.
@@ -54,13 +64,15 @@ GOAL: get the application for "${job.title}" at "${job.company}" submitted and c
 
 HOW
 - If the site needs an account: create one (or log in if it says the account exists) with email ${profile.email} and password ${portalPassword()}. If an account already exists and this password is rejected, do NOT reset its password: answer status "blocked" with reason "existing account, password unknown".
-- If it asks for an email verification code or to click a link sent by email: use action {"type":"email"} — the newest emails will be shown to you on the next step. Then type the code, or use {"type":"goto","url":"<link from the email>"}.
+- If it asks for an email verification code or to click a link sent by email: use action {"type":"email"} — the newest emails will be shown to you on the next step. Then type the code, or use {"type":"goto","url":"<link from the email>"}. "goto" also works for a page of the company's own careers site when clicking cannot get there.
 - Prefer "apply manually"/"upload resume"/"autofill with resume" over signing in with LinkedIn/Google/Apple. Dismiss cookie banners. Skip optional steps (job alerts, talent community, surveys).
 - Fill every required field truthfully from PROFILE and RESUME. Never claim a skill or experience RESUME does not show. Years with a technology: "1" if in RESUME else "0". Optional demographic questions: decline to answer. Consent/terms checkboxes: accept. Unknown referral: "No".
 - For select/radio/checkbox use the EXACT option text. Upload the resume with {"type":"upload","id":"<file field or upload button id>"}.
 - Up to 12 actions per step, in order; put a navigation click (Next/Continue/Submit/Sign in) LAST because the page changes after it.
 - status "done" only when the page shows a confirmation that the application was received; copy that sentence into "evidence".
 - A job board (Naukri, LinkedIn, etc.) showing "Applied" for a job whose real application is on the company's own site does NOT count: the application must be submitted on the company's site. Do not go looking at application-history pages.
+- Apply ONLY to this exact role. If the company's site does not list it, answer "blocked" with reason "job closed: not listed on the company site"; never apply to a different role instead.
+- A Google Form that asks to sign in to Google: answer "blocked" with reason "Google sign-in needed (run npm run login once)".
 - status "blocked" if it truly cannot continue without a human: visible CAPTCHA/puzzle, SMS/phone OTP, job closed, or the same step failed repeatedly. Give the reason.
 
 PROFILE ${JSON.stringify(P)}
@@ -82,10 +94,11 @@ Answer with ONLY this JSON:
 {"thought":"one short sentence","actions":[{"type":"fill","id":"f1","value":"..."},{"type":"click","id":"c3"},{"type":"upload","id":"f9"},{"type":"email"},{"type":"goto","url":"https://..."},{"type":"wait"}],"status":"continue|done|ready|blocked","evidence":"","reason":""}`, { timeoutMs: 150_000 });
     } catch (e: any) { history.push(`step ${step}: model error ${e.message.slice(0, 50)}`); if (++same > 2) break; continue; }
 
-    if (process.env.JA_DEBUG) log(`  agent ${step}: ${s.url.slice(0, 60)} | ${out.thought} | ${JSON.stringify(out.actions || []).slice(0, 260)} | ${out.status}`);
+    trace(`${step} ${s.url.slice(0, 80)} | f${s.fields.length} c${s.clicks.length} | ${out.thought} | ${JSON.stringify(out.actions || []).slice(0, 400)} | ${out.status} ${out.reason || out.evidence || ""}`);
     if (out.status === "done") {
       const ev = String(out.evidence || "").toLowerCase().trim();
       if (SUCCESS.test(s.text) || (ev.length >= 12 && s.text.toLowerCase().includes(ev))) return { status: "applied", note: "agent" };
+      if (await confirmedByMail()) return { status: "applied", note: "agent (confirmed by email)" };
       history.push(`step ${step}: you said done but the page does not show that confirmation text; keep going or report blocked`); continue;
     }
     if (out.status === "ready" && dry) return { status: "dry_ok", note: "agent reached final submit" };
@@ -107,15 +120,16 @@ Answer with ONLY this JSON:
           await el.click({ timeout: 8000 }).catch(() => el.evaluate((e: any) => e.click())); await sleep(2500); done.push(`click "${(c?.text || f?.label || "").slice(0, 30)}"`);
         }
         else if (a.type === "email") { await sleep(12_000); mail = await latestMail(started - 60_000); seenMail += mail; done.push("read email"); }
-        else if (a.type === "goto" && /^https:\/\//.test(a.url || "") && seenMail.includes(String(a.url).slice(0, 40))) { await page.goto(a.url, { waitUntil: "domcontentloaded" }); done.push("goto " + String(a.url).slice(0, 60)); }
+        else if (a.type === "goto" && /^https:\/\//.test(a.url || "") && (seenMail.includes(String(a.url).slice(0, 40)) || !BOARD.test(a.url))) { await page.goto(a.url, { waitUntil: "domcontentloaded" }); done.push("goto " + String(a.url).slice(0, 60)); }
         else if (a.type === "wait") { await sleep(5000); done.push("wait"); }
         else done.push(`unknown element ${a.id}`);
       } catch (e: any) { done.push(`FAILED ${a.type} ${a.id}: ${e.message.split("\n")[0].slice(0, 60)}`); }
     }
-    history.push(`step ${step} on ${s.url.slice(0, 70)}: ${out.thought || ""} -> ${done.join("; ") || "no actions"}`);
+    history.push(`step ${step} on ${s.url.slice(0, 70)}: ${out.thought || ""} -> ${done.join("; ") || "no actions"}`); trace(`   -> ${done.join("; ")}`);
     const key = s.url + "|" + JSON.stringify(acts).slice(0, 300);
     if (key === lastKey) { if (++same >= 3) return { status: "needs_manual", note: "agent: repeating the same step without progress" }; } else same = 0;
     lastKey = key;
   }
+  if (!dry && await confirmedByMail()) return { status: "applied", note: "agent (confirmed by email)" };
   return { status: "needs_manual", note: "agent: ran out of steps/time" };
 }

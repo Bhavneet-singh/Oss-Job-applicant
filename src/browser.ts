@@ -20,10 +20,10 @@ export const shot = async (_page: Page, _name: string) => "";   // screenshots a
 
 export async function login() {
   const c = await browser(true);
-  for (const u of ["https://www.linkedin.com/login", "https://www.naukri.com/nlogin/login", "https://wellfound.com/login"]) {
+  for (const u of ["https://www.linkedin.com/login", "https://www.naukri.com/nlogin/login", "https://wellfound.com/login", "https://accounts.google.com/"]) {
     const pg = await c.newPage(); await pg.goto(u, { waitUntil: "domcontentloaded" }).catch(() => {});
   }
-  log("Sign in to LinkedIn, Naukri and Wellfound in the three tabs, then CLOSE THE BROWSER WINDOW. The session is saved in data/browser.");
+  log("Sign in to LinkedIn, Naukri, Wellfound and Google (for applications that are Google Forms) in the four tabs, then CLOSE THE BROWSER WINDOW. The session is saved in data/browser.");
   await new Promise<void>((r) => c.on("close", () => r()));
   log("saved.");
 }

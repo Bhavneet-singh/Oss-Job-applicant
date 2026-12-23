@@ -53,9 +53,9 @@ else if (cmd === "retry") {            // run the agent over everything that was
   for (const j of rows) {
     const from = (String(j.reason || "").match(/https:\/\/\S+/) || [])[0];
     log(`retry: ${j.company} — ${j.title}`);
-    const r = await applyJob(j, JSON.parse(j.prep), j.resume_path, flag("dry"), j.source === "linkedin" || j.source === "naukri" ? j.url : j.apply_url || from || j.url);
+    const r = await applyJob(j, JSON.parse(j.prep), j.resume_path, flag("dry"), j.apply_url && !/linkedin\.com|naukri\.com/.test(j.apply_url) ? j.apply_url : from || j.url);
     log(`  -> ${r.status} ${r.note || ""}`);
-    if (!flag("dry")) setJob(j.id, { status: r.status === "needs_login" ? "needs_manual" : r.status, reason: r.note || "", applied_at: now() });
+    if (!flag("dry")) setJob(j.id, { status: r.status === "needs_login" ? "needs_manual" : r.status, reason: r.note || "", ...(r.status === "applied" ? { applied_at: now() } : {}) });
   }
   await closeBrowser(); status();
 }
