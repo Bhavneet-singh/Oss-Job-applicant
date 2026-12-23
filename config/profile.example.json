@@ -1,0 +1,58 @@
+{
+  "_note": "Copy to config/profile.json and fill in your own answers. Used to fill application forms.",
+  "first_name": "Your",
+  "last_name": "Name",
+  "email": "you@example.com",
+  "phone": "9999999999",
+  "phone_country_code": "+91",
+  "current_city": "Your City",
+  "current_state": "Your State",
+  "country": "India",
+  "nationality": "Indian",
+  "work_authorization_india": "Yes, Indian citizen, no sponsorship needed",
+  "willing_to_relocate": "Yes",
+  "preferred_locations": [
+    "Noida",
+    "Bengaluru",
+    "Hyderabad"
+  ],
+  "linkedin": "https://www.linkedin.com/in/your-handle/",
+  "github": "https://github.com/your-handle/",
+  "leetcode": "https://leetcode.com/u/your-handle/",
+  "portfolio": "https://github.com/your-handle/",
+  "total_experience_years": "1",
+  "total_experience_note": "Short honest note about your experience",
+  "current_company": "Current Company",
+  "current_title": "Current Title",
+  "notice_period": "Immediate",
+  "current_ctc_lpa": "FILL_ME",
+  "expected_ctc_lpa": "FILL_ME",
+  "highest_degree": "B.Tech in Computer Science and Engineering",
+  "college": "Your College",
+  "graduation_year": "2025",
+  "cgpa_or_percentage": "FILL_ME",
+  "date_of_birth": "FILL_ME",
+  "gender": "Prefer not to say",
+  "how_did_you_hear": "LinkedIn",
+  "extra": {},
+  "search": {
+    "roles": [
+      "backend engineer",
+      "backend developer",
+      "full stack engineer",
+      "software engineer",
+      "sde 1",
+      "ai engineer",
+      "agentic ai engineer"
+    ],
+    "cities": [
+      "Noida",
+      "Bengaluru",
+      "Hyderabad"
+    ],
+    "max_years_required": 3,
+    "daily_applications": 50,
+    "daily_cold_emails": 30,
+    "linkedin_posted_within_hours": 72
+  }
+}

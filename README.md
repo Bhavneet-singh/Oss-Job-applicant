@@ -1,0 +1,25 @@
+# Oss-Job-applicant
+
+Finds backend / full-stack / AI-backend jobs in Noida, Bengaluru and Hyderabad, tailors the resume per job, applies, cold-emails published contacts, and follows up after 7 days.
+
+## One-time setup
+0. `npm install && npx playwright install chromium`, then copy `config/profile.example.json` → `config/profile.json`, `config/resume.example.json` → `config/resume.json`, `.env.example` → `.env` and fill them with your own details. Needs Node 22+ and the Claude Code CLI (`claude`) logged in.
+1. `config/profile.json` — replace every `FILL_ME` (notice period and CTC are mandatory; the run refuses to start without them).
+2. `.env` — put a Gmail app password in `GMAIL_APP_PASSWORD` (https://myaccount.google.com/apppasswords). Without it, emails are skipped.
+3. `npm run login` — sign in to LinkedIn, Naukri, Wellfound in the window that opens, then close it.
+
+## Daily
+- `npm start` — scrape → rank (easiest first) → tailor → apply (up to 50) → cold email (up to 30) → follow-ups → status table.
+- `npm run dry` — same, but fills forms and stops before submit.
+- `npm run status` — what was applied, what needs a manual click, who was emailed, who replied.
+- `npm run followup` — only the 7-day follow-ups.
+- `npm run job -- daily --limit 10 --no-scrape` — any command with options.
+
+## Where things are
+- `config/resume.json` — the only facts tailoring may use. `aliases_also_true` lists wording that is allowed although not literally in the resume.
+- `config/companies.json` — company boards on Greenhouse / Lever / Ashby.
+- `data/jobs.db` — everything (SQLite). `data/resumes/` — tailored PDFs. `data/browser/` — saved logins.
+
+## Notes
+- Automating LinkedIn and Naukri is against their terms of service and can get an account restricted. Use at your own risk.
+- Resumes are only reordered and rephrased from `config/resume.json`; skills are never invented.

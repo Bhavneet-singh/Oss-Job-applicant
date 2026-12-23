@@ -1,0 +1,24 @@
+{
+  "name": "job-applicant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "NODE_NO_WARNINGS=1 tsx src/run.ts daily",
+    "dry": "NODE_NO_WARNINGS=1 tsx src/run.ts daily --dry",
+    "login": "NODE_NO_WARNINGS=1 tsx src/run.ts login",
+    "scrape": "NODE_NO_WARNINGS=1 tsx src/run.ts scrape",
+    "followup": "NODE_NO_WARNINGS=1 tsx src/run.ts followup",
+    "status": "NODE_NO_WARNINGS=1 tsx src/run.ts status",
+    "job": "NODE_NO_WARNINGS=1 tsx src/run.ts ",
+    "email": "NODE_NO_WARNINGS=1 tsx src/run.ts email"
+  },
+  "dependencies": {
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "imapflow": "^2.15.1",
+    "nodemailer": "^11.1.0",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

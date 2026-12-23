@@ -1,0 +1,90 @@
+{
+  "name": "Your Name",
+  "headline": "Backend Software Engineer",
+  "location": "Your City, India",
+  "phone": "+91-9999999999",
+  "email": "you@example.com",
+  "links": {
+    "LinkedIn": "https://www.linkedin.com/in/your-handle/",
+    "GitHub": "https://github.com/your-handle/"
+  },
+  "summary": "Two or three lines about you. Tailoring may only reuse facts written in this file.",
+  "skills": {
+    "Languages": [
+      "TypeScript",
+      "Python"
+    ],
+    "Backend": [
+      "Node.js",
+      "REST APIs"
+    ],
+    "Databases": [
+      "PostgreSQL"
+    ],
+    "Tools": [
+      "Git",
+      "Docker"
+    ]
+  },
+  "experience": [
+    {
+      "id": "job1",
+      "company": "Company",
+      "role": "Role",
+      "dates": "Jan 2025 – Apr 2025",
+      "sub": "Stack — Location",
+      "bullets": [
+        "What you built and the result."
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj1",
+      "name": "Project name",
+      "stack": "Stack",
+      "bullets": [
+        "What it does and how."
+      ]
+    }
+  ],
+  "education": {
+    "school": "Your College",
+    "degree": "Your Degree",
+    "dates": "2021 – 2025",
+    "extra": ""
+  },
+  "aliases_also_true": [
+    "Data Structures",
+    "Algorithms",
+    "Data Structures and Algorithms",
+    "Object-Oriented Programming",
+    "Object-oriented design",
+    "JWT",
+    "Role-Based Access Control",
+    "Microservices",
+    "Caching",
+    "Indexing",
+    "SQL optimization",
+    "CI/CD",
+    "Backend",
+    "Full Stack",
+    "API",
+    "APIs",
+    "RESTful",
+    "Multi-tenant",
+    "Asynchronous processing",
+    "Middleware",
+    "Rate limiting",
+    "Schema design",
+    "Code reviews",
+    "Agile",
+    "Sprint",
+    "AI",
+    "LLM",
+    "Debugging",
+    "Software Engineer",
+    "Engineer",
+    "Developer"
+  ]
+}
