@@ -1,7 +1,8 @@
 import type { Page } from "playwright";
 import { sleep, jitter, log, type Job } from "../db.ts";
 import { browser, shot } from "../browser.ts";
-import { runForm, answers, best, SUCCESS, type Result } from "./form.ts";
+import { runForm, answers, best, SUCCESS, lastUrl, type Result } from "./form.ts";
+import { agentApply } from "./agent.ts";
 import type { Prep } from "../tailor.ts";
 
 const popup = async (page: Page, click: () => Promise<any>) => {
@@ -74,14 +75,23 @@ async function naukri(page: Page, job: Job, prep: Prep, cv: string, dry: boolean
 }
 
 const blocked = new Set<string>();
-export async function applyJob(job: Job, prep: Prep, cv: string, dry: boolean): Promise<Result> {
+export async function applyJob(job: Job, prep: Prep, cv: string, dry: boolean, agentFrom?: string): Promise<Result> {
   if (blocked.has(job.source)) return { status: "needs_login", note: "skipped: not logged in" };
   const ctx = await browser(); const page = await ctx.newPage();
   try {
-    let r: Result;
-    if (job.source === "linkedin") r = await linkedin(page, job, prep, cv, dry);
+    let r: Result; lastUrl.v = "";
+    if (agentFrom) r = { status: "needs_manual", note: "retry" };
+    else if (job.source === "linkedin") r = await linkedin(page, job, prep, cv, dry);
     else if (job.source === "naukri") r = await naukri(page, job, prep, cv, dry);
     else { await page.goto(job.apply_url || job.url, { waitUntil: "domcontentloaded" }); await sleep(2500); r = await runForm(page, job, prep, cv, { dry }); }
+    // anything the scripted path could not finish goes to the model-driven agent instead of a human
+    if (r.status === "needs_manual" && !/checkpoint/i.test(r.note || "")) {
+      const start = agentFrom || lastUrl.v || job.apply_url || job.url;
+      log(`  scripted path stopped (${(r.note || "").slice(0, 60)}); agent taking over at ${start.slice(0, 70)}`);
+      for (const pg of ctx.pages()) if (pg !== page && pg !== ctx.pages()[0]) await pg.close().catch(() => {});
+      await page.goto(start, { waitUntil: "domcontentloaded" }).catch(() => {});
+      r = await agentApply(page, job, prep, cv, dry);
+    }
     if (r.status === "needs_login") { blocked.add(job.source); log(`!! not logged in to ${job.source} — run: npm run login. Skipping ${job.source} for this run.`); }
     return r;
   } catch (e: any) {

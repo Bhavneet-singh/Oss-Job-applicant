@@ -45,6 +45,20 @@ else if (cmd === "one") {
   const t = j.prep ? JSON.parse(j.prep) : await prepare(j);
   console.log(JSON.stringify(await applyJob(j, t, (db.prepare("SELECT resume_path r FROM jobs WHERE id=?").get(j.id) as any).r, flag("dry"))));
 }
+else if (cmd === "retry") {            // run the agent over everything that was left for a human
+  const { applyJob } = await import("./apply/sites.ts"); const { closeBrowser } = await import("./browser.ts"); const { setJob, now } = await import("./db.ts");
+  const only = rest.includes("--only") ? rest[rest.indexOf("--only") + 1].toLowerCase() : "";
+  const rows = (db.prepare("SELECT * FROM jobs WHERE status='needs_manual' AND prep IS NOT NULL AND resume_path IS NOT NULL ORDER BY score DESC LIMIT ?").all(opt("limit", 40)) as any[])
+    .filter((j) => !only || (j.company + " " + j.source).toLowerCase().includes(only));
+  for (const j of rows) {
+    const from = (String(j.reason || "").match(/https:\/\/\S+/) || [])[0];
+    log(`retry: ${j.company} — ${j.title}`);
+    const r = await applyJob(j, JSON.parse(j.prep), j.resume_path, flag("dry"), j.source === "linkedin" || j.source === "naukri" ? j.url : j.apply_url || from || j.url);
+    log(`  -> ${r.status} ${r.note || ""}`);
+    if (!flag("dry")) setJob(j.id, { status: r.status === "needs_login" ? "needs_manual" : r.status, reason: r.note || "", applied_at: now() });
+  }
+  await closeBrowser(); status();
+}
 else if (cmd === "daily") {
   const { daily } = await import("./daily.ts");
   if (!flag("no-scrape")) await scrape();

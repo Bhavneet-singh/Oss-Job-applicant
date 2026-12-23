@@ -1,6 +1,9 @@
 import nodemailer from "nodemailer";
 import { ImapFlow } from "imapflow";
-import { db, profile, resume, now, today, jitter, log, type Job } from "./db.ts";
+import { simpleParser } from "mailparser";
+import { appendFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { db, profile, resume, now, today, jitter, log, p as rootPath, type Job } from "./db.ts";
 import type { Prep } from "./tailor.ts";
 import { ask } from "./llm.ts";
 
@@ -109,4 +112,34 @@ export async function backfill() {
   let n = 0;
   for (const j of rows) { if (sentToday() >= profile.search.daily_cold_emails) break; n += await outreach(j, JSON.parse(j.prep), j.resume_path).catch(() => 0); }
   log(`cold emails sent: ${n} (jobs checked: ${rows.length}; only published addresses are used)`);
+}
+
+/** One password for accounts the tool creates on company career portals. Generated once and kept in .env. */
+export function portalPassword(): string {
+  if (!process.env.PORTAL_PASSWORD) {
+    process.env.PORTAL_PASSWORD = "Jb!" + randomBytes(9).toString("base64url") + "7a";
+    appendFileSync(rootPath(".env"), `\n# password used for accounts created on company career portals\nPORTAL_PASSWORD=${process.env.PORTAL_PASSWORD}\n`);
+  }
+  return process.env.PORTAL_PASSWORD;
+}
+
+/** Newest inbox emails since a moment in time (verification codes and links for portal sign-ups). */
+export async function latestMail(sinceMs: number): Promise<string> {
+  if (!canMail()) return "(cannot read email: Gmail app password not configured)";
+  const c = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user: USER!, pass: PASS }, logger: false });
+  const out: string[] = [];
+  try {
+    await c.connect(); const lock = await c.getMailboxLock("INBOX");
+    try {
+      const ids = ((await c.search({ since: new Date(sinceMs - 864e5) })) || []).slice(-8);
+      for await (const m of c.fetch(ids, { source: true, internalDate: true })) {
+        if (+new Date(m.internalDate as any) < sinceMs) continue;
+        const mp = await simpleParser(m.source as Buffer);
+        const links = [...String(mp.html || "").matchAll(/href="(https:[^"]+)"/g)].map((x) => x[1].replace(/&amp;/g, "&")).filter((u) => /verif|confirm|activat|token|code|valid|auth|reset|signup|register/i.test(u)).slice(0, 3);
+        out.push(`from: ${mp.from?.text} | subject: ${mp.subject} | body: ${(mp.text || String(mp.html || "").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ")).replace(/\s+/g, " ").trim().slice(0, 700)}${links.length ? " | links: " + links.join(" , ") : ""}`);
+      }
+    } finally { lock.release(); }
+  } catch (e: any) { return "(email read failed: " + e.message.slice(0, 60) + ")"; }
+  finally { await c.logout().catch(() => {}); }
+  return out.slice(-4).join("\n") || "(no new email yet — use the email action again in a moment)";
 }

@@ -7,6 +7,7 @@ import type { Prep } from "../tailor.ts";
 export type Field = { id: string; label: string; type: string; options?: { id: string; text: string }[]; required: boolean; value: string };
 export type Result = { status: "applied" | "needs_manual" | "dry_ok" | "failed" | "needs_login"; note?: string };
 
+export const lastUrl = { v: "" };   // where the scripted filler stopped, so the agent can take over from there
 export const SUCCESS = /(application (has been |was |is )?(successfully )?(submitted|sent|received)|thank(s| you) for (applying|your application|your interest|submitting)|successfully applied|applied successfully|you('ve| have) (already |successfully )?applied|we('ve| have) received your application|your application (has been|was) sent)/i;
 const CAPTCHA = /(verify you are human|i'm not a robot|security (code|check)|verification code|enter the code|complete the captcha|unusual activity)/i;
 
@@ -159,7 +160,7 @@ async function enrich(page: Page, root: Locator, fields: Field[]) {
   }
 }
 
-async function setField(page: Page, root: Locator, f: Field, a: string) {
+export async function setField(page: Page, root: Locator, f: Field, a: string) {
   const el = root.locator(`[data-ja="${f.id}"]`).first();
   if (f.type === "select") { const o = best(a, f.options!); if (o) await el.selectOption(o.id); return; }
   if (f.type === "radio" || f.type === "checkbox") {
@@ -242,6 +243,7 @@ export async function runForm(page: Page, job: Job, prep: Prep | undefined, resu
   let lastSig = "", stuck = 0, sawFields = false, uploaded = false, errs: Record<string, string> = {};
   for (let step = 0; step < 14; step++) {
     await page.waitForLoadState("domcontentloaded").catch(() => {}); await sleep(1500);
+    lastUrl.v = page.url();
     const bodyText = await page.locator("body").innerText({ timeout: 5000 }).catch(() => "");
     if (sawFields && SUCCESS.test(bodyText)) return { status: "applied" };
     if (/checkpoint|challenge|captcha/i.test(page.url())) return { status: "needs_manual", note: "captcha/checkpoint" };
@@ -251,7 +253,7 @@ export async function runForm(page: Page, job: Job, prep: Prep | undefined, resu
       if (!sawFields && SUCCESS.test(bodyText)) return { status: "applied", note: "already applied" };
       const s = await button(root, START);
       if (s && step < 3) { const [pop] = await Promise.all([page.context().waitForEvent("page", { timeout: 4000 }).catch(() => null), s.click().catch(() => {})]); if (pop) page = pop; continue; }
-      if (!sawFields) return { status: "needs_manual", note: "no form found at " + page.url().slice(0, 80) };
+      if (!sawFields) return { status: "needs_manual", note: "no form found at " + page.url().slice(0, 400) };
     }
     sawFields ||= fields.length > 0;
     // resume upload: first file input that is not a cover letter

@@ -13,12 +13,19 @@ Finds backend / full-stack / AI-backend jobs in Noida, Bengaluru and Hyderabad, 
 - `npm run dry` — same, but fills forms and stops before submit.
 - `npm run status` — what was applied, what needs a manual click, who was emailed, who replied.
 - `npm run followup` — only the 7-day follow-ups.
+- `npm run email` — cold-email applied companies that have not been emailed yet.
+- `npm run job -- retry [--only <company>]` — let the agent retry everything that was left unfinished.
 - `npm run job -- daily --limit 10 --no-scrape` — any command with options.
 
 ## Where things are
 - `config/resume.json` — the only facts tailoring may use. `aliases_also_true` lists wording that is allowed although not literally in the resume.
 - `config/companies.json` — company boards on Greenhouse / Lever / Ashby.
 - `data/jobs.db` — everything (SQLite). `data/resumes/` — tailored PDFs. `data/browser/` — saved logins.
+
+## How applying works
+1. A scripted filler handles LinkedIn Easy Apply, Naukri and standard ATS forms.
+2. If it cannot finish, a model-driven agent takes over in the same browser: it reads the page, creates a portal account if needed (password kept in `.env` as `PORTAL_PASSWORD`), reads verification codes from Gmail, fills, uploads and submits.
+3. Only a visible CAPTCHA, an SMS code, or an existing account with an unknown password is left unfinished; the reason is stored in the database.
 
 ## Notes
 - Automating LinkedIn and Naukri is against their terms of service and can get an account restricted. Use at your own risk.
