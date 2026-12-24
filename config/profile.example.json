@@ -57,5 +57,10 @@
     "skip_companies": []
   },
   "tenth_percentage": "",
-  "twelfth_percentage": ""
+  "twelfth_percentage": "",
+  "address_line_1": "",
+  "address_line_2": "",
+  "city": "",
+  "state": "",
+  "postal_code": ""
 }
