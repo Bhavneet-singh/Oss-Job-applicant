@@ -54,8 +54,11 @@ export async function findContacts(job: Job, prep: Prep): Promise<string[]> {
 const greet = (addr: string) => { const l = addr.split("@")[0].split(/[._-]/)[0]; return /^[a-z]{3,}$/.test(l) && !HIRING.test(l) && !/^(info|mail|office|india)$/.test(l) ? l[0].toUpperCase() + l.slice(1) : "team"; };
 const sentToday = () => (db.prepare("SELECT count(*) n FROM emails WHERE kind='cold' AND substr(sent_at,1,10)=?").get(today()) as any).n;
 
+/** Companies the user asked to leave alone (profile.search.skip_companies): no applications, cold emails or follow-ups. */
+export const paused = (company: string) => ((profile.search as any).skip_companies || []).some((c: string) => company.toLowerCase().includes(c.toLowerCase()));
+
 export async function outreach(job: Job, prep: Prep, cv: string): Promise<number> {
-  if (!canMail() || !prep.email?.body) return 0;
+  if (!canMail() || !prep.email?.body || paused(job.company)) return 0;
   let n = 0;
   for (const to of await findContacts(job, prep)) {
     if (sentToday() >= profile.search.daily_cold_emails) break;
@@ -87,9 +90,9 @@ export async function followups(dry = false) {
   if (stale.length) { console.log("\nApplied 7+ days ago with no email contact — check these on the portal:"); for (const s of stale) console.log(`- ${s.d} ${s.company} — ${s.title}  ${s.url}`); }
   if (!canMail()) return log("follow-ups skipped: GMAIL_APP_PASSWORD not set in .env");
   await markReplies().catch((e) => log("reply check failed:", e.message.slice(0, 80)));
-  const due = db.prepare(`SELECT e.*, j.title, j.company, j.resume_path FROM emails e JOIN jobs j ON j.id=e.job_id
+  const due = (db.prepare(`SELECT e.*, j.title, j.company, j.resume_path FROM emails e JOIN jobs j ON j.id=e.job_id
     WHERE e.kind='cold' AND e.replied=0 AND e.sent_at < datetime('now','-7 days')
-    AND NOT EXISTS(SELECT 1 FROM emails f WHERE f.job_id=e.job_id AND f.to_addr=e.to_addr AND f.kind='followup')`).all() as any[];
+    AND NOT EXISTS(SELECT 1 FROM emails f WHERE f.job_id=e.job_id AND f.to_addr=e.to_addr AND f.kind='followup')`).all() as any[]).filter((d) => !paused(d.company));
   log(`follow-ups due: ${due.length}`);
   for (const d of due) {
     const body = `Hi ${greet(d.to_addr)},\n\nFollowing up on my application for the ${d.title} role at ${d.company}, sent on ${d.sent_at.slice(0, 10)}. I'm still very interested and would appreciate knowing where it stands, or who the right person to speak with is.\n\nMy resume is attached again for convenience.\n\nThanks,\n${resume.name}\n${resume.phone}`;
