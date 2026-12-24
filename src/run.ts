@@ -59,10 +59,23 @@ else if (cmd === "retry") {            // run the agent over everything that was
   }
   await closeBrowser(); status();
 }
+else if (cmd === "report") {          // applications per day and source; a day runs 6 AM to 6 AM IST so late-night ones stay with their run
+  const { writeFileSync } = await import("node:fs"); const { p } = await import("./db.ts");
+  const rows = db.prepare(`SELECT date(applied_at,'+5 hours','+30 minutes','-6 hours') day, source, count(*) n FROM jobs WHERE status='applied' AND applied_at IS NOT NULL GROUP BY 1,2 ORDER BY 1,2`).all() as any[];
+  const sources = [...new Set(rows.map((r) => r.source))].sort(), days = [...new Set(rows.map((r) => r.day))];
+  const table = days.map((d) => { const o: any = { day: d }; let t = 0; for (const s of sources) { o[s] = rows.find((r) => r.day === d && r.source === s)?.n || 0; t += o[s]; } o.total = t; return o; });
+  const mails = Object.fromEntries((db.prepare(`SELECT date(sent_at,'+5 hours','+30 minutes','-6 hours') day, count(*) n FROM emails GROUP BY 1`).all() as any[]).map((r) => [r.day, r.n]));
+  for (const o of table) o.emails = mails[o.day] || 0;
+  const cols = ["day", ...sources, "total", "emails"], max = Math.max(1, ...table.map((o) => o.total));
+  writeFileSync(p("data", "report.csv"), [cols.join(","), ...table.map((o) => cols.map((c) => o[c]).join(","))].join("\n") + "\n");
+  console.table(table);
+  for (const o of table) console.log(o.day, "█".repeat(Math.round((o.total / max) * 40)), o.total);
+  console.log("saved: data/report.csv");
+}
 else if (cmd === "daily") {
   const { daily } = await import("./daily.ts");
   if (!flag("no-scrape")) await scrape();
   await daily({ dry: flag("dry"), limit: opt("limit", profile.search.daily_applications) });
   status();
-} else console.log("commands: login | scrape [ats|linkedin|naukri|wellfound] | daily [--dry] [--limit N] [--no-scrape] | followup | status [--all] | mark <id> <status>");
+} else console.log("commands: login | scrape [ats|linkedin|naukri|wellfound] | daily [--dry] [--limit N] [--no-scrape] | followup | status [--all] | report | mark <id> <status>");
 process.exit(0);

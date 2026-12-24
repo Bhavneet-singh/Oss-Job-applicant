@@ -9,6 +9,7 @@
     "scrape": "NODE_NO_WARNINGS=1 tsx src/run.ts scrape",
     "followup": "NODE_NO_WARNINGS=1 tsx src/run.ts followup",
     "status": "NODE_NO_WARNINGS=1 tsx src/run.ts status",
+    "report": "NODE_NO_WARNINGS=1 tsx src/run.ts report",
     "job": "NODE_NO_WARNINGS=1 tsx src/run.ts ",
     "email": "NODE_NO_WARNINGS=1 tsx src/run.ts email"
   },

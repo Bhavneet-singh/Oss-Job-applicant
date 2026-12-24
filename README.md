@@ -12,6 +12,7 @@ Finds backend / full-stack / AI-backend jobs in Noida, Bengaluru and Hyderabad, 
 - `npm start` — scrape → rank (easiest first) → tailor → apply (up to 50) → cold email (up to 30) → follow-ups → status table.
 - `npm run dry` — same, but fills forms and stops before submit.
 - `npm run status` — what was applied, what needs a manual click, who was emailed, who replied.
+- `npm run report` — applications per day by source (and emails sent), printed as a table and saved to `data/report.csv`.
 - `npm run followup` — only the 7-day follow-ups.
 - `npm run email` — cold-email applied companies that have not been emailed yet.
 - `npm run job -- retry [--only <company>]` — let the agent retry everything that was left unfinished.
