@@ -53,7 +53,8 @@
     "max_years_required": 3,
     "daily_applications": 50,
     "daily_cold_emails": 30,
-    "linkedin_posted_within_hours": 72
+    "linkedin_posted_within_hours": 72,
+    "skip_companies": []
   },
   "tenth_percentage": "",
   "twelfth_percentage": ""

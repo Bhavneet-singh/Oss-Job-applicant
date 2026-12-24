@@ -15,7 +15,9 @@ export async function daily(o: { dry: boolean; limit: number }) {
   if (!want) return log(`already applied to ${done} today.`);
   // easiest first, at most 3 per company per day
   const per: Record<string, number> = {};
+  const skip: string[] = ((profile.search as any).skip_companies || []).map((c: string) => c.toLowerCase());   // companies the user asked to leave alone
   const cands = (db.prepare("SELECT * FROM jobs WHERE status='new' ORDER BY score DESC LIMIT ?").all(want * 4) as unknown as Job[])
+    .filter((j) => !skip.some((c) => j.company.toLowerCase().includes(c)))
     .filter((j) => (per[j.company] = (per[j.company] || 0) + 1) <= 3).slice(0, Math.ceil(want * 1.6));
   log(`${cands.length} candidates for ${want} applications${o.dry ? " (DRY RUN: nothing is submitted or emailed)" : ""}`);
 
