@@ -43,29 +43,36 @@ async function naukri() {
 }
 
 async function wellfound() {
-  const c = await browser(); const page = await c.newPage(); let added = 0;
+  const c = await browser(); const page = await c.newPage(); let added = 0, old = 0;
+  const seen = new Map<string, { url: string; title: string; city: string }>();
   for (const city of profile.search.cities) for (const role of ["backend-engineer", "full-stack-engineer", "software-engineer"]) {
     try {
       await page.goto(`https://wellfound.com/role/l/${role}/${slug(city === "Bengaluru" ? "bangalore" : city)}`, { waitUntil: "domcontentloaded" });
       await page.waitForSelector('a[href*="/jobs/"]', { timeout: 12_000 });
     } catch { log("wellfound: blocked or empty for", role, city); continue; }
-    const cards = await page.$$eval('a[href*="/jobs/"]', (as) => as.map((a) => {
-      const box = a.closest("div[class*=mb-6], div[data-test*=StartupResult], li, section") as HTMLElement | null;
-      return { url: (a as HTMLAnchorElement).href, title: (a as HTMLElement).innerText.trim(), company: (box?.querySelector("h2, a[href*='/company/']") as HTMLElement)?.innerText?.trim() || "" };
-    }));
+    const cards = await page.$$eval('a[href*="/jobs/"]', (as) => as.map((a) => ({ url: (a as HTMLAnchorElement).href, title: (a as HTMLElement).innerText.trim() })));
     for (const k of cards) {
       const id = (k.url.match(/\/jobs\/(\d+)/) || [])[1];
-      if (!id || !titleOk(k.title) || !k.company) continue;   // without the company name the job cannot be researched or found again
-      if (addJob({ source: "wellfound", ext_id: id, title: k.title, company: k.company, location: city + ", India", url: k.url.split("?")[0], posted_at: new Date().toISOString() })) added++;
+      if (id && titleOk(k.title) && !seen.has(id) && !db.prepare("SELECT 1 FROM jobs WHERE source='wellfound' AND ext_id=?").get(id)) seen.set(id, { url: k.url.split("?")[0], title: k.title, city });
     }
     await jitter(2000, 4000);
   }
-  const need = db.prepare("SELECT id,url FROM jobs WHERE source='wellfound' AND status='new' AND (description IS NULL OR description='') LIMIT 60").all() as any[];
-  for (const j of need) {
-    try { await page.goto(j.url, { waitUntil: "domcontentloaded" }); setJob(j.id, { description: (await page.locator("main").innerText({ timeout: 8000 })).slice(0, 8000) }); } catch {}
+  // the listing does not reliably expose the company, so each new job's own page is read: "<title> at <company> • <city> | Wellfound"
+  for (const [id, k] of [...seen].slice(0, 60)) {
+    try {
+      await page.goto(k.url, { waitUntil: "domcontentloaded" }); await page.waitForSelector("h1, h2", { timeout: 10_000 }).catch(() => {});
+      const m = (await page.title()).match(/^(.*?) at (.*?) • (.*?) \| Wellfound/); if (!m) continue;
+      const body = await page.locator("body").innerText({ timeout: 8000 }).catch(() => "");
+      const age = body.match(/POSTED (\d+|AN?) (HOUR|DAY|WEEK|MONTH|YEAR)S? AGO/i);
+      if (age && (/YEAR/i.test(age[2]) || (/MONTH/i.test(age[2]) && +age[1] > 1))) { old++; continue; }       // stale listings rarely answer
+      if (/Relocation\s+Not Allowed/i.test(body) && !/Remote \(Work from Home\)/i.test(m[3])) { old++; continue; }   // Wellfound refuses applicants who live elsewhere
+      const yrs = body.match(/Experience\s+(\d+)\+ years/i);
+      const i = body.indexOf(m[1] + " at " + m[2]);
+      if (addJob({ source: "wellfound", ext_id: id, title: m[1], company: m[2], location: (m[3] || k.city) + ", India", url: k.url, description: (yrs ? `Experience required: ${yrs[1]} years of experience.\n` : "") + strip(body.slice(Math.max(0, i), i + 8000)), posted_at: new Date().toISOString() })) added++;
+    } catch {}
     await jitter(1500, 3000);
   }
-  await page.close(); log(`wellfound: ${added} new jobs`);
+  await page.close(); log(`wellfound: ${added} new jobs (${old} skipped: posted long ago or no relocation)`);
 }
 
 export async function scrapeLoggedIn(only?: string) {

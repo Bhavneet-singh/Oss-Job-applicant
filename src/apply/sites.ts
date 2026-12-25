@@ -74,6 +74,21 @@ async function naukri(page: Page, job: Job, prep: Prep, cv: string, dry: boolean
   await shot(page, `naukri-unsure-${job.id}`); return { status: "needs_manual", note: "could not confirm naukri application" };
 }
 
+async function wellfound(page: Page, job: Job, prep: Prep, cv: string, dry: boolean): Promise<Result> {
+  await page.goto(job.url, { waitUntil: "domcontentloaded" }); await sleep(4000);
+  if (/\/login/.test(page.url())) return { status: "needs_login" };
+  await page.locator("#WidgetDismissButton, button:has-text('Dismiss')").first().click({ timeout: 2000 }).catch(() => {});   // "we read your resume" banner
+  const body = await page.locator("body").innerText().catch(() => "");
+  if (/\bApplied\b\s*$/m.test(body) && !(await page.locator("button:has-text('Apply')").first().isVisible().catch(() => false))) return { status: "applied", note: "already applied" };
+  const btn = page.locator("button, a").filter({ hasText: /^\s*Apply( now)?\s*$/i }).first();
+  if (!(await btn.isVisible().catch(() => false))) return { status: "needs_manual", note: "no apply button" };
+  await btn.click(); await sleep(3000);
+  const after = await page.locator("body").innerText().catch(() => "");
+  if (/does(n't| not) (support|accept)|relocation|not accepting applicants from/i.test(after) && /location/i.test(after) && !(await page.locator("[role=dialog] textarea, dialog[open] textarea").first().isVisible().catch(() => false)))
+    return { status: "failed", note: "wellfound: the job does not accept applicants from the candidate's location" };
+  return runForm(page, job, prep, cv, { dry, scope: "dialog[open], [role=dialog]" });
+}
+
 const blocked = new Set<string>();
 export async function applyJob(job: Job, prep: Prep, cv: string, dry: boolean, agentFrom?: string): Promise<Result> {
   if (blocked.has(job.source)) return { status: "needs_login", note: "skipped: not logged in" };
@@ -83,10 +98,11 @@ export async function applyJob(job: Job, prep: Prep, cv: string, dry: boolean, a
     if (agentFrom) r = { status: "needs_manual", note: "retry" };
     else if (job.source === "linkedin") r = await linkedin(page, job, prep, cv, dry);
     else if (job.source === "naukri") r = await naukri(page, job, prep, cv, dry);
+    else if (job.source === "wellfound") r = await wellfound(page, job, prep, cv, dry);
     else { await page.goto(job.apply_url || job.url, { waitUntil: "domcontentloaded" }); await sleep(2500); r = await runForm(page, job, prep, cv, { dry }); }
     // anything the scripted path could not finish goes to the model-driven agent instead of a human
     if (r.status === "needs_manual" && !/checkpoint/i.test(r.note || "")) {
-      const start = agentFrom || lastUrl.v || job.apply_url || job.url;
+      const start = agentFrom || (job.source === "wellfound" ? job.url : lastUrl.v || job.apply_url || job.url);
       log(`  scripted path stopped (${(r.note || "").slice(0, 60)}); agent taking over at ${start.slice(0, 70)}`);
       for (const pg of ctx.pages()) if (pg !== page && pg !== ctx.pages()[0]) await pg.close().catch(() => {});
       await page.goto(start, { waitUntil: "domcontentloaded" }).catch(() => {});
