@@ -31,7 +31,7 @@ const USER = process.env.GMAIL_USER, PASS = (process.env.GMAIL_APP_PASSWORD || "
 export const canMail = () => !!(USER && PASS);
 const tx = () => nodemailer.createTransport({ service: "gmail", auth: { user: USER, pass: PASS } });
 const EMAIL = /[a-z0-9][a-z0-9._%+-]*@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
-const JUNK = /(bug|report|care@|wecare|event|feedback|customer|service|enquir|inquir|investor|partner|marketing|grievance|complian|dpo@|ethics|vendor|procure|finance|payroll|newsletter|subscribe|no-?reply|donotreply|support|help|sales|privacy|legal|press|media|abuse|security|billing|accounts?@|admin|webmaster|example\.|sentry|wixpress|\.(png|jpe?g|gif|svg|webp)$|u003e|@2x)/i;
+const JUNK = /(^(name|first\.?name|firstname\.?lastname|first\.last|your\.?(name|email)?|you|email|e-?mail|user(name)?|someone|john\.?doe|jane\.?doe|test|abc|xyz|xxx+)@|bug|report|care@|wecare|event|feedback|customer|service|enquir|inquir|investor|partner|marketing|grievance|complian|dpo@|ethics|vendor|procure|finance|payroll|newsletter|subscribe|no-?reply|donotreply|support|help|sales|privacy|legal|press|media|abuse|security|billing|accounts?@|admin|webmaster|example\.|sentry|wixpress|\.(png|jpe?g|gif|svg|webp)$|u003e|@2x)/i;
 const HIRING = /(hr|career|job|talent|recruit|people|hiring|join|work|team|founder|hello|contact)/i;
 
 /** Only addresses that are actually published: in the JD, or on the company's own site. Never guessed. */
