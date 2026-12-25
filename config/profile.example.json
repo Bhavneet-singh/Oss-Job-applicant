@@ -53,8 +53,9 @@
     "max_years_required": 3,
     "daily_applications": 50,
     "daily_cold_emails": 30,
-    "linkedin_posted_within_hours": 72,
-    "skip_companies": []
+    "linkedin_posted_within_hours": 168,
+    "skip_companies": [],
+    "naukri_job_age_days": 7
   },
   "tenth_percentage": "",
   "twelfth_percentage": "",

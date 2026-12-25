@@ -18,7 +18,7 @@ async function html(u: string): Promise<string> {
 const pick = (s: string, re: RegExp) => strip((s.match(re) || [])[1] || "");
 
 /** Public (no login) LinkedIn job search. Adds cards, then fetches descriptions for plausible titles. */
-export async function scrapeLinkedin(pages = 4) {
+export async function scrapeLinkedin(pages = 6) {
   const S = profile.search; let added = 0;
   const secs = (S.linkedin_posted_within_hours || 24) * 3600;
   for (const city of S.cities) for (const role of S.roles) {

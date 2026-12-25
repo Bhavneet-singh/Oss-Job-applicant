@@ -7,8 +7,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 async function naukri() {
   const c = await browser(); const page = await c.newPage(); let added = 0;
   const S = profile.search;
-  for (const city of S.cities) for (const role of S.roles) for (const exp of [0, 1]) {
-    const u = `https://www.naukri.com/${slug(role)}-jobs-in-${slug(city === "Bengaluru" ? "bangalore" : city)}?experience=${exp}&jobAge=3`;
+  for (const city of S.cities) for (const role of S.roles) for (const exp of [0, 1, 2]) for (const pg of [1, 2]) {
+    const u = `https://www.naukri.com/${slug(role)}-jobs-in-${slug(city === "Bengaluru" ? "bangalore" : city)}${pg > 1 ? "-" + pg : ""}?experience=${exp}&jobAge=${(S as any).naukri_job_age_days || 7}`;
     try {
       await page.goto(u, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(".srp-jobtuple-wrapper, [class*=jobTuple]", { timeout: 12_000 });
@@ -55,8 +55,8 @@ async function wellfound() {
     }));
     for (const k of cards) {
       const id = (k.url.match(/\/jobs\/(\d+)/) || [])[1];
-      if (!id || !titleOk(k.title)) continue;
-      if (addJob({ source: "wellfound", ext_id: id, title: k.title, company: k.company || "Startup", location: city + ", India", url: k.url.split("?")[0], posted_at: new Date().toISOString() })) added++;
+      if (!id || !titleOk(k.title) || !k.company) continue;   // without the company name the job cannot be researched or found again
+      if (addJob({ source: "wellfound", ext_id: id, title: k.title, company: k.company, location: city + ", India", url: k.url.split("?")[0], posted_at: new Date().toISOString() })) added++;
     }
     await jitter(2000, 4000);
   }
