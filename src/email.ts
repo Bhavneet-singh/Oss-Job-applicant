@@ -127,6 +127,8 @@ export function portalPassword(): string {
 }
 
 /** Newest inbox emails since a moment in time (verification codes and links for portal sign-ups). */
+/** Full URLs of links offered to the agent as LINK1, LINK2…: long one-time links get mangled when a model retypes them. */
+export const mailLinks: string[] = [];
 export async function latestMail(sinceMs: number): Promise<string> {
   if (!canMail()) return "(cannot read email: Gmail app password not configured)";
   const c = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user: USER!, pass: PASS }, logger: false });
@@ -138,7 +140,8 @@ export async function latestMail(sinceMs: number): Promise<string> {
       for await (const m of c.fetch(ids, { source: true, internalDate: true })) {
         if (+new Date(m.internalDate as any) < sinceMs) continue;
         const mp = await simpleParser(m.source as Buffer);
-        const links = [...String(mp.html || "").matchAll(/href="(https:[^"]+)"/g)].map((x) => x[1].replace(/&amp;/g, "&")).filter((u) => /verif|confirm|activat|token|code|valid|auth|reset|signup|register/i.test(u)).slice(0, 3);
+        const links = [...String(mp.html || "").matchAll(/href="(https:[^"]+)"/g)].map((x) => x[1].replace(/&amp;/g, "&")).filter((u) => /verif|confirm|activat|token|code|valid|auth|reset|signup|register|sign-?in|login|magic|action/i.test(u)).slice(0, 3)
+          .map((u) => { mailLinks.push(u); return `LINK${mailLinks.length} = ${u.slice(0, 160)}${u.length > 160 ? "…" : ""}`; });
         out.push(`from: ${mp.from?.text} | subject: ${mp.subject} | body: ${(mp.text || String(mp.html || "").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ")).replace(/\s+/g, " ").trim().slice(0, 700)}${links.length ? " | links: " + links.join(" , ") : ""}`);
       }
     } finally { lock.release(); }

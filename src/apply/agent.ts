@@ -3,7 +3,7 @@ import { appendFileSync } from "node:fs";
 import { profile, resume, sleep, setJob, p, type Job } from "../db.ts";
 import { ask } from "../llm.ts";
 import { extract, setField, SUCCESS, type Field, type Result } from "./form.ts";
-import { latestMail, portalPassword } from "../email.ts";
+import { latestMail, portalPassword, mailLinks } from "../email.ts";
 import type { Prep } from "../tailor.ts";
 
 type Click = { id: string; text: string };
@@ -64,7 +64,7 @@ GOAL: get the application for "${job.title}" at "${job.company}" submitted and c
 
 HOW
 - If the site needs an account: create one (or log in if it says the account exists) with email ${profile.email} and password ${portalPassword()}. If an account already exists and this password is rejected, do NOT reset its password: answer status "blocked" with reason "existing account, password unknown".
-- If it asks for an email verification code or to click a link sent by email: use action {"type":"email"} — the newest emails will be shown to you on the next step. Then type the code, or use {"type":"goto","url":"<link from the email>"}. "goto" also works for a page of the company's own careers site when clicking cannot get there.
+- If it asks for an email verification code or to click a link sent by email: use action {"type":"email"} — the newest emails will be shown to you on the next step. Then type the code, or open an emailed link with {"type":"goto","url":"LINK1"} — use the LINKn name shown in the email, never retype the long URL. "goto" also works for a page of the company's own careers site when clicking cannot get there.
 - Prefer "apply manually"/"upload resume"/"autofill with resume" over signing in with LinkedIn/Google/Apple. Dismiss cookie banners. Skip optional steps (job alerts, talent community, surveys).
 - Fill every required field truthfully from PROFILE and RESUME. Never claim a skill or experience RESUME does not show. Years with a technology: "1" if in RESUME else "0". Optional demographic questions: decline to answer. Consent/terms checkboxes: accept. Unknown referral: "No".
 - For select/radio/checkbox use the EXACT option text. Upload the resume with {"type":"upload","id":"<file field or upload button id>"}.
@@ -120,6 +120,7 @@ Answer with ONLY this JSON:
           await el.click({ timeout: 8000 }).catch(() => el.evaluate((e: any) => e.click())); await sleep(2500); done.push(`click "${(c?.text || f?.label || "").slice(0, 30)}"`);
         }
         else if (a.type === "email") { await sleep(12_000); mail = await latestMail(started - 60_000); seenMail += mail; done.push("read email"); }
+        else if (a.type === "goto" && /^LINK\d+$/i.test(String(a.url || "").trim()) && mailLinks[+String(a.url).replace(/\D/g, "") - 1]) { await page.goto(mailLinks[+String(a.url).replace(/\D/g, "") - 1], { waitUntil: "domcontentloaded" }); await sleep(6000); done.push("goto " + a.url); }
         else if (a.type === "goto" && /^https:\/\//.test(a.url || "") && (seenMail.includes(String(a.url).slice(0, 40)) || !BOARD.test(a.url))) { await page.goto(a.url, { waitUntil: "domcontentloaded" }); done.push("goto " + String(a.url).slice(0, 60)); }
         else if (a.type === "wait") { await sleep(5000); done.push("wait"); }
         else done.push(`unknown element ${a.id}`);
