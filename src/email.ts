@@ -85,6 +85,14 @@ export async function applyByEmail(job: Job, prep: Prep, cv: string, to: string,
   } catch (e: any) { log("  application email failed:", e.message.slice(0, 100)); return false; }
 }
 
+/** One recorded email with the resume attached (referral requests and other one-off sends). */
+export async function sendOne(jobId: number, to: string, kind: string, subject: string, body: string, cv: string): Promise<boolean> {
+  if (!canMail() || JUNK.test(to) || sentToday() >= profile.search.daily_cold_emails || db.prepare("SELECT 1 FROM emails WHERE to_addr=?").get(to)) return false;
+  const r = await tx().sendMail({ from: `${resume.name} <${USER}>`, to, subject, text: body, attachments: [{ filename: "Bhavneet_Singh_Resume.pdf", path: cv }] });
+  db.prepare("INSERT INTO emails(job_id,to_addr,kind,subject,body,message_id,sent_at) VALUES(?,?,?,?,?,?,?)").run(jobId, to, kind, subject, body, r.messageId, now());
+  log(`  ${kind} emailed ${to}`); return true;
+}
+
 async function markReplies() {
   const c = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user: USER!, pass: PASS }, logger: false });
   await c.connect(); const lock = await c.getMailboxLock("INBOX");

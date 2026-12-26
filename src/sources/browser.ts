@@ -12,7 +12,7 @@ async function naukri() {
     try {
       await page.goto(u, { waitUntil: "domcontentloaded" });
       await page.waitForSelector(".srp-jobtuple-wrapper, [class*=jobTuple]", { timeout: 12_000 });
-    } catch { log("naukri: no results/blocked for", role, city); continue; }
+    } catch (e: any) { log("naukri: no results/blocked for", role, city, String(e.message).split("\n")[0].slice(0, 80)); continue; }
     const cards = await page.$$eval(".srp-jobtuple-wrapper, [class*=jobTupleWrapper]", (els) => els.map((e) => {
       const t = (s: string) => (e.querySelector(s) as HTMLElement)?.innerText?.trim() || "";
       const a = e.querySelector("a.title, a[class*=title]") as HTMLAnchorElement;
