@@ -72,6 +72,19 @@ export async function outreach(job: Job, prep: Prep, cv: string): Promise<number
   return n;
 }
 
+/** A posting that says "mail your resume to ...": the application goes to that published address, resume attached. */
+export async function applyByEmail(job: Job, prep: Prep, cv: string, to: string, subject = ""): Promise<boolean> {
+  if (!canMail() || paused(job.company) || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(to) || JUNK.test(to)) return false;
+  if (db.prepare("SELECT 1 FROM emails WHERE job_id=? AND to_addr=?").get(job.id, to)) return true;      // the cold email already went there with the resume
+  const subj = subject || `Application for ${job.title} - ${resume.name}`;
+  const body = (prep?.email?.body || `Hello,\n\nPlease find my resume attached for the ${job.title} role.\n\nRegards,\n${resume.name}`).replace(/\{\{name\}\}/g, greet(to));
+  try {
+    const r = await tx().sendMail({ from: `${resume.name} <${USER}>`, to, subject: subj, text: body, attachments: [{ filename: "Bhavneet_Singh_Resume.pdf", path: cv }] });
+    db.prepare("INSERT INTO emails(job_id,to_addr,kind,subject,body,message_id,sent_at) VALUES(?,?,?,?,?,?,?)").run(job.id, to, "application", subj, body, r.messageId, now());
+    log(`  application emailed to ${to}`); return true;
+  } catch (e: any) { log("  application email failed:", e.message.slice(0, 100)); return false; }
+}
+
 async function markReplies() {
   const c = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user: USER!, pass: PASS }, logger: false });
   await c.connect(); const lock = await c.getMailboxLock("INBOX");

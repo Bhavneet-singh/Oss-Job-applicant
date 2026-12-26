@@ -3,7 +3,7 @@ import { appendFileSync } from "node:fs";
 import { profile, resume, sleep, setJob, p, type Job } from "../db.ts";
 import { ask } from "../llm.ts";
 import { extract, setField, SUCCESS, type Field, type Result } from "./form.ts";
-import { latestMail, portalPassword, mailLinks } from "../email.ts";
+import { latestMail, portalPassword, mailLinks, applyByEmail } from "../email.ts";
 import type { Prep } from "../tailor.ts";
 
 type Click = { id: string; text: string };
@@ -72,6 +72,8 @@ HOW
 - status "done" only when the page shows a confirmation that the application was received; copy that sentence into "evidence".
 - A job board (Naukri, LinkedIn, etc.) showing "Applied" for a job whose real application is on the company's own site does NOT count: the application must be submitted on the company's site. Do not go looking at application-history pages.
 - Apply ONLY to this exact role. If the company's site does not list it, answer "blocked" with reason "job closed: not listed on the company site"; never apply to a different role instead.
+- On wellfound.com the Apply click can submit at once: the button becomes an "Undo" countdown and then "✓ Applied". "✓ Applied" on the job's own Wellfound page is the confirmation: answer "done" with evidence "✓ Applied". Never click Undo.
+- If the company takes applications ONLY by email ("send your resume to ..."), answer status "email" with "to": the address exactly as printed on the page, and "subject": the subject line the page asks for (or ""). If the printed address is visibly misspelt, answer "blocked" instead.
 - A Google Form that asks to sign in to Google: answer "blocked" with reason "Google sign-in needed (run npm run login once)".
 - status "blocked" if it truly cannot continue without a human: visible CAPTCHA/puzzle, SMS/phone OTP, job closed, or the same step failed repeatedly. Give the reason.
 
@@ -91,12 +93,20 @@ FIELDS ${JSON.stringify(s.fields.map((f) => ({ id: f.id, label: f.label.slice(0,
 CLICKABLE ${JSON.stringify(s.clicks)}
 
 Answer with ONLY this JSON:
-{"thought":"one short sentence","actions":[{"type":"fill","id":"f1","value":"..."},{"type":"click","id":"c3"},{"type":"upload","id":"f9"},{"type":"email"},{"type":"goto","url":"https://..."},{"type":"wait"}],"status":"continue|done|ready|blocked","evidence":"","reason":""}`, { timeoutMs: 150_000 });
+{"thought":"one short sentence","actions":[{"type":"fill","id":"f1","value":"..."},{"type":"click","id":"c3"},{"type":"upload","id":"f9"},{"type":"email"},{"type":"goto","url":"https://..."},{"type":"wait"}],"status":"continue|done|ready|blocked|email","evidence":"","reason":"","to":"","subject":""}`, { timeoutMs: 150_000 });
     } catch (e: any) { history.push(`step ${step}: model error ${e.message.slice(0, 50)}`); if (++same > 2) break; continue; }
 
     trace(`${step} ${s.url.slice(0, 80)} | f${s.fields.length} c${s.clicks.length} | ${out.thought} | ${JSON.stringify(out.actions || []).slice(0, 400)} | ${out.status} ${out.reason || out.evidence || ""}`);
+    if (out.status === "email") {                             // posting that only takes applications by email
+      const to = String(out.to || "").toLowerCase().trim(), html = (await page.content().catch(() => "")).toLowerCase();
+      if (!to || !(s.text.toLowerCase().includes(to) || html.includes(to))) { history.push(`step ${step}: the address ${to} is not printed on this page; open the page that shows it or report blocked`); continue; }
+      if (dry) return { status: "dry_ok", note: `agent: would apply by email to ${to}` };
+      if (await applyByEmail(job, prep, cv, to, String(out.subject || ""))) return { status: "applied", note: `agent: applied by email to ${to}` };
+      return { status: "needs_manual", note: `agent: email-only application to ${to} could not be sent` };
+    }
     if (out.status === "done") {
       const ev = String(out.evidence || "").toLowerCase().trim();
+      if (/wellfound\.com\/jobs\//.test(s.url) && /✓\s*Applied/.test(s.text)) return { status: "applied", note: "agent (wellfound shows Applied)" };
       if (SUCCESS.test(s.text) || (ev.length >= 12 && s.text.toLowerCase().includes(ev))) return { status: "applied", note: "agent" };
       if (await confirmedByMail()) return { status: "applied", note: "agent (confirmed by email)" };
       history.push(`step ${step}: you said done but the page does not show that confirmation text; keep going or report blocked`); continue;

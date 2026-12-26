@@ -8,7 +8,7 @@ const opt = (f: string, d: number) => { const i = rest.indexOf("--" + f); return
 async function scrape() {
   const { scrapeAts } = await import("./sources/ats.ts");
   const { scrapeLinkedin } = await import("./sources/linkedin.ts");
-  const only = rest.find((r) => !r.startsWith("--"));
+  const only = rest.find((r) => ["ats", "linkedin", "naukri", "wellfound"].includes(r));   // not the value of --limit
   const jobs: Promise<any>[] = [];
   if (!only || only === "ats") jobs.push(scrapeAts().catch((e) => log("ats failed:", e.message)));
   if (!only || only === "linkedin") jobs.push(scrapeLinkedin().catch((e) => log("linkedin failed:", e.message)));
@@ -48,7 +48,7 @@ else if (cmd === "one") {
 else if (cmd === "retry") {            // run the agent over everything that was left for a human
   const { applyJob } = await import("./apply/sites.ts"); const { closeBrowser } = await import("./browser.ts"); const { setJob, now } = await import("./db.ts");
   const only = rest.includes("--only") ? rest[rest.indexOf("--only") + 1].toLowerCase() : "";
-  const rows = (db.prepare("SELECT * FROM jobs WHERE status='needs_manual' AND prep IS NOT NULL AND resume_path IS NOT NULL ORDER BY score DESC LIMIT ?").all(opt("limit", 40)) as any[])
+  const rows = (db.prepare("SELECT * FROM jobs WHERE status='needs_manual' AND prep IS NOT NULL AND resume_path IS NOT NULL AND (? OR lower(coalesce(reason,'')) NOT LIKE '%captcha%' AND lower(coalesce(reason,'')) NOT LIKE '%human verif%' AND lower(coalesce(reason,'')) NOT LIKE '%otp%') ORDER BY score DESC LIMIT ?").all(flag("captcha") ? 1 : 0, opt("limit", 40)) as any[])   // CAPTCHA/OTP jobs need a person; --captcha retries them anyway
     .filter((j) => !only || (j.company + " " + j.source).toLowerCase().includes(only));
   for (const j of rows) {
     const from = (String(j.reason || "").match(/https:\/\/\S+/) || [])[0];
