@@ -82,10 +82,14 @@ async function wellfound(page: Page, job: Job, prep: Prep, cv: string, dry: bool
   if (/\bApplied\b\s*$/m.test(body) && !(await page.locator("button:has-text('Apply')").first().isVisible().catch(() => false))) return { status: "applied", note: "already applied" };
   const btn = page.locator("button, a").filter({ hasText: /^\s*Apply( now)?\s*$/i }).first();
   if (!(await btn.isVisible().catch(() => false))) return { status: "needs_manual", note: "no apply button" };
+  if (dry) return { status: "dry_ok", note: "apply button found (not clicked: the click can submit at once)" };
   await btn.click(); await sleep(3000);
   const after = await page.locator("body").innerText().catch(() => "");
   if (/does(n't| not) (support|accept)|relocation|not accepting applicants from/i.test(after) && /location/i.test(after) && !(await page.locator("[role=dialog] textarea, dialog[open] textarea").first().isVisible().catch(() => false)))
     return { status: "failed", note: "wellfound: the job does not accept applicants from the candidate's location" };
+  // many Wellfound jobs submit on the click itself: the button turns into an "Undo" countdown, then "✓ Applied"
+  if (!(await page.locator("dialog[open], [role=dialog]").first().isVisible().catch(() => false)) && /^\s*(Undo\b.*|✓?\s*Applied)\s*$/m.test(after))
+    return { status: "applied", note: "wellfound one-click apply" };
   return runForm(page, job, prep, cv, { dry, scope: "dialog[open], [role=dialog]" });
 }
 
